@@ -1,0 +1,3 @@
+# Apps GigaSaver must never throttle in the background.
+# One executable per line, for example:
+# obs64.exe
