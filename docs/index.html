@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GigaSaver</title>
+<meta name="description" content="Free, open source power modes for Windows 11, with a battery forecast measured on your own laptop.">
+<meta name="theme-color" content="#0d5059">
+<meta property="og:title" content="GigaSaver: power modes with a measured battery forecast">
+<meta property="og:description" content="Free and open source for Windows 11. Written in Rust.">
+<meta property="og:image" content="https://ojaneri.github.io/gigasaver/social.png">
+<meta property="og:url" content="https://ojaneri.github.io/gigasaver/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/ChakraPetch-Bold.woff" as="font" type="font/woff" crossorigin>
+<style>
+@font-face{font-family:Chakra;src:url(fonts/ChakraPetch-Regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:Chakra;src:url(fonts/ChakraPetch-SemiBold.woff) format("woff");font-weight:600;font-display:swap}
+@font-face{font-family:Chakra;src:url(fonts/ChakraPetch-Bold.woff) format("woff");font-weight:700;font-display:swap}
+:root{color-scheme:dark;--petrol:#0d5059;--deep:#06282d;--cell:#0f3c43;--lime:#f2ff3d;--text:#e9f7f5;--soft:#b9d6d6;--mid:#2b7780}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:63px}
+body{margin:0;background:var(--petrol);color:var(--text);font:400 17px/1.6 Chakra,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,figure,dl,dd,ul{margin:0}
+h1,h2{font-weight:700;line-height:1.06;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:clamp(36px,4.6vw,60px)}
+h2{font-size:clamp(30px,3.6vw,46px)}
+h3{font-size:21px;font-weight:600;line-height:1.25}
+a{color:inherit;text-underline-offset:4px}
+img{display:block;max-width:100%;height:auto}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+code{font:14px/1.5 Consolas,ui-monospace,monospace;overflow-wrap:anywhere}
+.band{padding:clamp(56px,8vw,112px) max(5vw,20px)}
+.in{max-width:1240px;margin:auto}
+.lead{font-size:clamp(18px,1.5vw,21px);max-width:34em;margin-top:20px;color:var(--soft)}
+
+nav{position:sticky;top:0;z-index:9;background:var(--petrol);padding:0 max(5vw,20px)}
+nav .in{display:flex;align-items:center;gap:clamp(14px,2.4vw,32px);height:64px}
+nav a{text-decoration:none;padding:10px 0}
+nav a:hover{color:var(--lime)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-right:auto}
+.logo img{width:26px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:4px;background:var(--lime);color:var(--deep);font-weight:600;text-decoration:none;transition:background .15s}
+nav a.btn{min-height:40px;padding:0 16px}
+.btn:hover,nav a.btn:hover{background:#fff;color:var(--deep)}
+.btn.alt{background:var(--deep);color:var(--text)}
+.btn.alt:hover{background:var(--cell);color:var(--text)}
+
+#top{padding-top:clamp(28px,4vw,64px)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,80px);align-items:center}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:32px 0 18px}
+.small{font-size:15px;color:var(--soft)}
+
+/* Working copy of the app window. Sizes follow the real 780 x 660 window. */
+.stage{container-type:inline-size}
+.app{--u:calc(100cqw/780);background:var(--deep);padding:calc(22*var(--u)) calc(32*var(--u)) calc(26*var(--u));box-shadow:0 calc(24*var(--u)) calc(60*var(--u)) #0326 , 0 2px 0 #0002}
+.app .r{display:flex;justify-content:space-between;align-items:flex-end}
+.app .title{font-weight:700;font-size:max(13px,calc(22*var(--u)))}
+.app .now{color:#8fb6b8;font-size:max(12px,calc(16*var(--u)))}
+.app .eta{font-weight:700;font-size:calc(168*var(--u));line-height:1;letter-spacing:-.03em;color:var(--lime);font-variant-numeric:tabular-nums;margin-top:calc(8*var(--u))}
+.app .end{text-align:right;font-weight:600;font-size:max(18px,calc(42*var(--u)));line-height:1.1;padding-bottom:calc(20*var(--u))}
+.app .end small,.app .gain small{display:block;font-weight:400;font-size:max(12px,calc(16*var(--u)));line-height:1.35;color:#8fb6b8}
+.cells{display:grid;grid-template-columns:repeat(40,1fr);gap:calc(5*var(--u));height:calc(64*var(--u));margin:calc(18*var(--u)) 0 calc(10*var(--u))}
+.cells i{background:#13444b}
+.cells i.on{background:var(--lime)}
+.app .meta{color:#8fb6b8;font-size:max(12px,calc(16*var(--u)))}
+.app .mid{display:grid;grid-template-columns:1fr 1fr;gap:calc(24*var(--u));margin:calc(26*var(--u)) 0;min-height:calc(130*var(--u))}
+.app .gain{font-weight:700;font-size:max(24px,calc(50*var(--u)));line-height:1.15}
+.app ul{list-style:none;padding:0;font-size:max(12px,calc(16*var(--u)));line-height:1.6}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(8*var(--u))}
+.modes button{background:var(--cell);min-height:max(48px,calc(68*var(--u)));padding:0 4px;border-radius:3px;font-weight:600;font-size:max(12px,calc(17*var(--u)));line-height:1.2;transition:background .25s,color .25s}
+.modes button:hover{background:#17525b}
+.modes button[aria-pressed=true]{background:var(--lime);color:var(--deep)}
+.under{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin-top:14px;font-size:14px;line-height:1.5;color:var(--soft)}
+.ctl{flex:none;min-height:44px;padding:0 14px;margin-top:-6px;text-decoration:underline;text-underline-offset:4px;color:var(--text)}
+
+.tray{background:var(--deep)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,80px);align-items:center}
+.desk{position:relative;height:560px;overflow:hidden;background:linear-gradient(160deg,#17707b,#0d5059 60%,#0a434b)}
+.bar{position:absolute;inset:auto 0 0;height:52px;background:#041c20;display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:0 18px;font-size:13px;line-height:1.25;text-align:right}
+.bar img{width:20px}
+.pop{position:absolute;bottom:62px;right:58px;transition:opacity .25s,transform .25s}
+.pop.menu{width:320px}.pop.tip{width:300px}
+.live .pop{opacity:0;transform:translateY(10px)}
+.live[data-s="1"] .tip,.live[data-s="2"] .menu{opacity:1;transform:none}
+.desk:not(.live){height:650px}
+.desk:not(.live) .tip{bottom:528px}
+.cur{position:absolute;right:92px;bottom:12px;width:20px;transition:transform 1s cubic-bezier(.3,.7,.2,1);filter:none}
+.desk:not(.live) .cur{display:none}
+.live[data-s="0"] .cur{transform:translate(-220px,-260px)}
+.steps{margin:32px 0 20px;padding:0;list-style:none}
+.steps li{padding:16px 0;border-top:1px solid #1c5058}
+
+.results{background:var(--lime);color:var(--deep)}
+.results .lead,.results .small{color:#1e4a45}
+.results :focus-visible{outline-color:var(--deep)}
+.chart{margin-top:48px;display:grid;gap:44px}
+.grp{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:12px 40px}
+.grp b{display:block;font-size:clamp(40px,5vw,68px);line-height:1;font-weight:700;margin-bottom:8px}
+.grp p{font-size:16px;line-height:1.45}
+.bars{display:grid;gap:10px;align-content:center}
+.row{display:grid;grid-template-columns:172px minmax(0,1fr);gap:14px;align-items:center;font-size:15px;line-height:1.25}
+.trk{display:flex;align-items:center;gap:10px}
+.fill{height:26px;border-radius:0 4px 4px 0;width:calc(var(--w)*(100% - 74px));background:var(--mid);transform-origin:left}
+.eco .fill{background:var(--deep)}
+.same .fill{background:repeating-linear-gradient(135deg,var(--deep) 0 3px,transparent 3px 8px);border:2px solid var(--deep)}
+.trk span{font-weight:600;white-space:nowrap}
+.go .fill{animation:grow .9s cubic-bezier(.2,.7,.2,1) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.find{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:64px;padding-top:32px;border-top:2px solid var(--deep)}
+.find p{margin-top:8px}
+details{margin-top:40px;border-top:2px solid var(--deep);padding-top:8px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+summary::after{content:'+';margin-left:12px;font-size:24px;line-height:1}
+[open]>summary::after{content:'−'}
+details p{max-width:70ch;margin:8px 0 16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 10px;border-bottom:1px solid #06282d40}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+th:first-child,td:first-child{padding-left:0}
+
+.does{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:44px}
+.does div{background:var(--deep);padding:28px;border-radius:4px}
+.does .pick{background:var(--lime);color:var(--deep)}
+.does ul{padding-left:18px;margin-top:14px;line-height:1.5}
+.does li{margin:8px 0}
+.safe{margin-top:56px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,5vw,80px)}
+
+.lang{background:var(--deep)}
+.lang .two{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+.tabs button{min-height:48px;padding:0 20px;background:var(--cell);border-radius:4px;font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--lime);color:var(--deep)}
+
+.get .in{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,5vw,80px)}
+.get dl{display:grid;gap:18px}
+.get dt{font-weight:600}
+.get dd{color:var(--soft)}
+footer{background:#041c20;padding:36px max(5vw,20px);font-size:15px;color:var(--soft)}
+footer .in{display:flex;flex-wrap:wrap;gap:12px 28px}
+footer span{margin-right:auto}
+
+@media(max-width:900px){
+ .hero,.two,.lang .two,.safe,.get .in{grid-template-columns:minmax(0,1fr)}
+ .find,.does{grid-template-columns:minmax(0,1fr)}
+ .grp{grid-template-columns:minmax(0,1fr)}
+ nav a:not(.logo):not(.btn){display:none}
+}
+@media(max-width:480px){
+ body{font-size:16px}
+ .row{grid-template-columns:minmax(0,1fr);gap:3px}
+ .desk{height:520px}.pop{right:12px;max-width:calc(100% - 24px)}.pop.menu{width:min(320px,calc(100% - 24px))}
+ .under{flex-direction:column;gap:4px}.ctl{padding:0;margin:0}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}html:not(.motion) *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav aria-label="Main"><div class="in">
+  <a class="logo" href="#top"><img src="icon.svg" alt="">GigaSaver</a>
+  <a href="#tray">Tray</a><a href="#results">Test results</a><a href="#modes">Modes</a>
+  <a href="https://github.com/ojaneri/gigasaver">GitHub</a>
+  <a class="btn" href="#download">Download</a>
+</div></nav>
+
+<main>
+<header class="band" id="top"><div class="in hero">
+  <div>
+    <h1>Battery life you can measure, from your Windows 11 tray</h1>
+    <p class="lead">GigaSaver gives your laptop three power modes, shows how long the battery will last in each, and works out the gain from what your own machine draws.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/ojaneri/gigasaver/releases/download/v1.0.0/GigaSaver-1.0.0-windows-x64.zip">Download 1.0 for Windows</a>
+      <a class="btn alt" href="https://github.com/ojaneri/gigasaver">View the code</a>
+    </div>
+    <p class="small">Free and open source, GPL v3. One 690 KB executable, no installer.</p>
+  </div>
+  <div class="stage">
+    <div class="app" id="app">
+      <div class="r"><span class="title">GigaSaver</span><span class="now" id="m-name">Power Saver</span></div>
+      <div class="r"><div class="eta" id="m-eta">5h43</div><div class="end"><span id="m-end">17:43</span><small>estimated end</small></div></div>
+      <div class="cells" id="cells" aria-hidden="true"></div>
+      <div class="r meta"><span>78% · 31.1 of 39.7 Wh</span><span id="m-w">5.4 W now</span></div>
+      <div class="mid"><div class="gain"><span id="m-gain">+124%</span><small id="m-diff">battery life, 3h10 more than Standard</small></div>
+        <ul id="m-list"><li>Turbo off</li><li>Wi-Fi at maximum saving</li><li>Brightness at 60%</li><li>Background apps throttled</li></ul></div>
+      <div class="modes" id="modes-demo">
+        <button type="button" aria-pressed="false">High Performance</button><button type="button" aria-pressed="false">Standard</button><button type="button" aria-pressed="true">Power Saver</button>
+      </div>
+    </div>
+    <div class="under"><span>Working copy of the app window: pick a mode. Figures come from the full CPU load test, where Power Saver was also 30% slower.</span><button class="ctl" id="pause" type="button" hidden>Pause</button></div>
+  </div>
+</div></header>
+
+<section class="band tray" id="tray"><div class="in two">
+  <div>
+    <h2>It stays in the tray until you need it</h2>
+    <ul class="steps">
+      <li><h3>Hover</h3>Current mode, time left, power draw and gain.</li>
+      <li><h3>Click</h3>Switch modes, change options or open the window.</li>
+      <li><h3>Leave it alone</h3>It can enter Power Saver when you unplug and go back when you plug in.</li>
+    </ul>
+    <p class="small">Uses about 2.5 MB of private memory. Over a 47 minute test it used 1.1 seconds of processor time.</p>
+    <button class="ctl" id="replay" type="button" style="padding:0;margin-top:8px" hidden>Replay the animation</button>
+  </div>
+  <div class="desk" id="desk" data-s="0">
+    <img class="pop tip" src="tray-hover.png" width="300" height="100" alt="Tray tooltip: Power Saver, 78%, 10h59 left, 2.8 W, 46 percent more battery life">
+    <img class="pop menu" src="tray-menu.png" width="320" height="454" alt="Tray menu with the three modes and their time left, options, Open and Exit">
+    <div class="bar" aria-hidden="true"><img src="icon.svg" alt=""><span>12:21<br>25/12/2026</span></div>
+    <svg class="cur" viewBox="0 0 20 28" aria-hidden="true"><path d="M1 1v21l5-5 4 9 4-2-4-8h8z" fill="#fff" stroke="#041c20" stroke-width="1.5"/></svg>
+  </div>
+</div></section>
+
+<section class="band results" id="results"><div class="in">
+  <h2>Under load, Power Saver used 41% to 55% less power</h2>
+  <p class="lead">Average battery draw on one laptop with a Ryzen 5 7520U. Shorter bars are better. Each group has its own scale.</p>
+  <div class="chart" id="chart"></div>
+  <div class="find">
+    <div><h3>At idle, the gain is the screen</h3><p>Power Saver lowers brightness from 100% to 60%. With the screen left at 100%, idle draw did not improve.</p></div>
+    <div><h3>Under load, it is more than the screen</h3><p>With the screen left at 100%, the same medium work still took 18% less power.</p></div>
+    <div><h3>Speed is the price at full load</h3><p>Power Saver finished 30% less work per second. Medium work was done just as fast.</p></div>
+  </div>
+  <details><summary>Method and full table</summary>
+    <p>Each figure averages two or three runs of 110 seconds, after a 65 second wait for the battery gauge to settle, with the order reversed in every other round and the display kept on. Medium load repeats a fixed amount of work every 50 ms on 4 threads. Full load runs 8 threads flat out. The load was exempt from background throttling, so savings on busy background apps were not measured. The drop in stored charge, a coarser check, showed gains of 71%, 108% and 83% at medium load, full load and idle.</p>
+    <div class="scroll"><table><thead><tr><th>Load</th><th>Mode</th><th>Draw</th><th>Battery life</th><th>Speed</th></tr></thead><tbody id="tbl"></tbody></table></div>
+    <p style="margin-top:16px"><a href="https://github.com/ojaneri/gigasaver/blob/main/bench/results.csv">Raw data</a> and <a href="https://github.com/ojaneri/gigasaver/blob/main/bench/run.ps1">the script to repeat the test on your laptop</a>.</p>
+  </details>
+</div></section>
+
+<section class="band" id="modes"><div class="in">
+  <h2>What each mode changes</h2>
+  <div class="does">
+    <div><h3>High Performance</h3><ul><li>Turbo enabled</li><li>Wi-Fi at full performance</li><li>Windows set to “Best performance”</li></ul></div>
+    <div><h3>Standard</h3><ul><li>Your original Windows plan, untouched</li><li>The baseline every gain is compared with</li></ul></div>
+    <div class="pick"><h3>Power Saver</h3><ul><li>Turbo off</li><li>Wi-Fi at maximum saving</li><li>Brightness capped at 60%</li><li>Screen off after 3 minutes on battery</li><li>Background apps throttled with Windows EcoQoS</li></ul></div>
+  </div>
+  <div class="safe"><h2>Your settings come back</h2><p class="lead" style="margin:0">GigaSaver works on a temporary copy of your power plan and deletes it when you return to Standard or exit. If the app is killed, the next launch undoes what was left behind. If you change the brightness or the plan yourself, your choice wins.</p></div>
+</div></section>
+
+<section class="band lang"><div class="in two">
+  <img id="shot" src="power-saver.png" width="780" height="660" alt="GigaSaver window in English, in Power Saver mode">
+  <div>
+    <h2>English and Brazilian Portuguese</h2>
+    <p class="lead">It follows the Windows display language. You can also choose one in the settings file.</p>
+    <div class="tabs" id="langs" hidden><button type="button" aria-pressed="true">English</button><button type="button" aria-pressed="false">Português</button></div>
+    <p class="small" style="margin-top:24px">Real screenshots from an idle test, where the gain comes from the dimmer screen.</p>
+  </div>
+</div></section>
+
+<section class="band get" id="download"><div class="in">
+  <div>
+    <h2>Get GigaSaver 1.0</h2>
+    <p class="lead">Extract the zip to any folder you can write to and run GigaSaver.exe.</p>
+    <div class="cta"><a class="btn" href="https://github.com/ojaneri/gigasaver/releases/download/v1.0.0/GigaSaver-1.0.0-windows-x64.zip">Download the zip (370 KB)</a><a class="btn alt" href="https://github.com/ojaneri/gigasaver/releases/tag/v1.0.0">Release notes</a></div>
+    <p class="small">SHA-256 of the zip<br><code>1fd10149ee2a4d712496b28a0399fbc7b974c43ba8527ba40892d4288b7b0dd6</code></p>
+  </div>
+  <dl>
+    <div><dt>Windows may warn you</dt><dd>The executable is not code signed, so SmartScreen can show a warning the first time.</dd></div>
+    <div><dt>Tested on one laptop</dt><dd>Your numbers will differ. Until each mode has 10 minutes on battery, the app says “Calibrating”.</dd></div>
+    <div><dt>Charger switching is new</dt><dd>It passes its unit tests, but has not been tried with a real charger yet.</dd></div>
+  </dl>
+</div></section>
+</main>
+
+<footer><div class="in"><span>© 2026 Osvaldo Janeri Filho. GPL v3 or later.</span>
+  <a href="https://github.com/ojaneri/gigasaver">GitHub</a><a href="https://github.com/ojaneri/gigasaver/issues">Report a problem</a><a href="fonts/OFL.txt">Chakra Petch font license</a></div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i), H=document.documentElement, WH=31.1;
+// Reduced motion: nothing moves until the visitor presses Play.
+let still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const allow=()=>{still=false;H.classList.add('motion')};
+$('cells').innerHTML=Array.from({length:40},(_,i)=>`<i class="${i<31?'on':''}"></i>`).join('');
+
+// Average draw per mode at full CPU load, from bench/results.csv.
+const M=[
+ {n:'High Performance',w:21.78,l:['Turbo enabled','Wi-Fi at full performance','Brightness unchanged','No apps throttled']},
+ {n:'Standard',w:12.18,l:['Your original Windows plan','Brightness unchanged','No apps throttled']},
+ {n:'Power Saver',w:5.44,l:['Turbo off','Wi-Fi at maximum saving','Brightness at 60%','Background apps throttled']}];
+const dur=h=>{const m=Math.round(h*60);return `${m/60|0}h${String(m%60).padStart(2,'0')}`};
+const btn=[...$('modes-demo').children];
+let cur=2,shown=WH/M[2].w,raf=0,timer=0;
+const paint=h=>{shown=h;$('m-eta').textContent=dur(h);const d=new Date(Date.now()+h*36e5);
+  $('m-end').textContent=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+function go(i){
+  cur=i;const m=M[i],std=WH/M[1].w,h=WH/m.w,g=Math.round((M[1].w/m.w-1)*100);
+  btn.forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+  $('m-name').textContent=m.n;$('m-w').textContent=m.w.toFixed(1)+' W now';
+  $('m-gain').textContent=(g>0?'+':g<0?'−':'')+Math.abs(g)+'%';
+  $('m-diff').textContent=i===1?'this mode is the baseline':`battery life, ${dur(Math.abs(h-std))} ${h>std?'more':'less'} than Standard`;
+  $('m-list').innerHTML=m.l.map(x=>`<li>${x}</li>`).join('');
+  cancelAnimationFrame(raf);
+  if(still)return paint(h);
+  const from=shown,t0=performance.now();
+  const step=t=>{const p=Math.min(1,Math.max(0,(t-t0)/700)),e=1-(1-p)**3;paint(from+(h-from)*e);if(p<1)raf=requestAnimationFrame(step)};
+  raf=requestAnimationFrame(step);
+}
+const label=()=>$('pause').textContent=timer?'Pause':'Play';
+const stop=()=>{clearInterval(timer);timer=0;label()};
+const play=()=>{timer=setInterval(()=>{if(!document.hidden)go((cur+1)%3)},3400);label()};
+btn.forEach((b,i)=>b.onclick=()=>{stop();go(i)});
+$('pause').onclick=()=>{if(timer)return stop();allow();go((cur+1)%3);play()};
+paint(shown);
+$('pause').hidden=false;if(still)label();else play();
+
+// Tray scene: the pointer arrives, the tooltip shows, a click opens the menu.
+const desk=$('desk');let ts=[];
+const scene=()=>{ts.forEach(clearTimeout);desk.dataset.s=0;ts=[[1,1300],[2,4300]].map(([s,t])=>setTimeout(()=>desk.dataset.s=s,t))};
+const once=(el,f)=>{const o=new IntersectionObserver(e=>{if(e[0].isIntersecting){o.disconnect();f()}},{threshold:.35});o.observe(el)};
+const live=()=>desk.classList.add('live');
+$('replay').hidden=false;$('replay').onclick=()=>{allow();live();scene()};
+if(still)$('replay').textContent='Play the animation';else{live();once(desk,scene)}
+
+const R=[
+ {t:'Medium load',g:'+68%',d:'battery life for the same work',s:[['Standard',6.65],['Power Saver',3.95],['Power Saver, screen not dimmed',5.45]]},
+ {t:'Full CPU load',g:'+124%',d:'battery life, 30% slower',s:[['High Performance',21.78],['Standard',12.18],['Power Saver',5.44]]},
+ {t:'Idle, screen on',g:'+64%',d:'battery life, all from dimming',s:[['Standard',4.14],['Power Saver',2.53],['Power Saver, screen not dimmed',4.21]]}];
+$('chart').innerHTML=R.map(r=>{const mx=Math.max(...r.s.map(x=>x[1]));return `<div class="grp"><div><h3>${r.t}</h3><b>${r.g}</b><p>${r.d}</p></div><div class="bars">${r.s.map(([n,w])=>`<div class="row ${n==='Power Saver'?'eco':n.includes('not')?'same':''}"><div>${n}</div><div class="trk"><div class="fill" style="--w:${w/mx}"></div><span>${w.toFixed(2)} W</span></div></div>`).join('')}</div></div>`}).join('');
+if(!still)for(const g of document.querySelectorAll('.grp'))once(g,()=>g.classList.add('go'));
+$('tbl').innerHTML=[['Medium','Standard',6.65,'baseline','same'],['Medium','Power Saver',3.95,'+68%','same'],['Medium','Power Saver, not dimmed',5.45,'+22%','same'],['Full','High Performance',21.78,'−44%','+19%'],['Full','Standard',12.18,'baseline','baseline'],['Full','Power Saver',5.44,'+124%','−30%'],['Idle','Standard',4.14,'baseline',''],['Idle','Power Saver',2.53,'+64%',''],['Idle','Power Saver, not dimmed',4.21,'−2%','']].map(r=>`<tr>${r.map((c,i)=>`<td>${i===2?c.toFixed(2)+' W':c}</td>`).join('')}</tr>`).join('');
+
+const L=[...$('langs').children];$('langs').hidden=false;
+L.forEach((b,i)=>b.onclick=()=>{L.forEach((x,k)=>x.setAttribute('aria-pressed',k===i));$('shot').src=i?'power-saver-pt-br.png':'power-saver.png';$('shot').alt=`GigaSaver window in ${i?'Brazilian Portuguese':'English'}, in Power Saver mode`});
+}
+</script>
+</body>
+</html>
