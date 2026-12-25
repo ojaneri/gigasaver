@@ -103,3 +103,11 @@ If you accept that risk, put the official files in a `ryzenadj` folder beside `G
 ## Credits
 
 Ideas from [EnergyStar](https://github.com/imbushuo/EnergyStar), [PowerPlanSwitcher](https://github.com/SebastianBecker2/PowerPlanSwitcher) and [Battery Mode](https://github.com/tarcode-apps/BatteryMode). No code was copied from them. The Chakra Petch typeface is used under the [SIL Open Font License](assets/OFL.txt).
+
+## License
+
+Copyright (C) 2026 Osvaldo Janeri Filho
+
+GigaSaver is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE), version 3 or, at your option, any later version. It comes with no warranty.
+
+The bundled Chakra Petch font keeps its own license, the [SIL Open Font License](assets/OFL.txt).
