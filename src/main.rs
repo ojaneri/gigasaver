@@ -130,21 +130,23 @@ impl App {
             let idle = unsafe { GetLastInputInfo(&mut li); GetTickCount().wrapping_sub(li.dwTime) } > 180_000;
             self.est.sample(self.mode, b.watts, dt, !idle);
         }
+        let was = self.bat;
         self.bat = b;
+        // Decided here because the timer may notice the change before Windows broadcasts it.
+        if was.present && b.present && self.ini.on("auto") {
+            let before = KEYS.iter().position(|k| Some(*k) == self.ini.get("before")).unwrap_or(STD);
+            if let Some(m) = auto_mode(was.ac, b.ac, self.mode, before) {
+                if !b.ac { self.ini.set("before", KEYS[self.mode]); }
+                self.apply(m);
+                return;
+            }
+        }
         // The user switched plans elsewhere: respect that and go back to Standard.
         if self.mode != STD && self.scheme_ok && !power::is_ours(power::active()) { self.apply(STD); return; }
         if self.saved.elapsed().as_secs() > 300 { self.persist(); }
         self.refresh();
     }
     fn persist(&mut self) { self.est.store(&mut self.ini); self.ini.save(); self.saved = Instant::now(); }
-    fn power_changed(&mut self) {
-        let was = self.bat.ac;
-        self.sample();
-        if self.bat.ac != was && self.ini.on("auto") {
-            if !self.bat.ac { let m = self.mode; self.ini.set("before", KEYS[m]); self.apply(ECO); }
-            else if self.mode == ECO { let m = KEYS.iter().position(|k| Some(*k) == self.ini.get("before")).unwrap_or(STD); self.apply(m); }
-        }
-    }
     fn sweep(&mut self) {
         if self.mode == ECO && self.thr.sweep() { self.ini.set("held", self.thr.save()); self.ini.save(); }
     }
@@ -415,6 +417,15 @@ impl App {
     }
 }
 
+/// Mode to enter when the charger is connected or removed, if any.
+fn auto_mode(was_ac: bool, ac: bool, mode: usize, before: usize) -> Option<usize> {
+    match (was_ac, ac) {
+        (true, false) if mode != ECO => Some(ECO),
+        (false, true) if mode == ECO && before != ECO => Some(before),
+        _ => None,
+    }
+}
+
 fn clock(hours: f64) -> String {
     unsafe {
         let mut st: SYSTEMTIME = mem::zeroed();
@@ -537,7 +548,7 @@ unsafe extern "system" fn ctl_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
         WM_CMD => match wp { 0..=2 => a.click(MAIN, wp), 3 => a.show(MAIN), 4 => { DestroyWindow(h); } 5 => a.show(MENU), 6 => a.show(TIP), _ => {} },
         WM_FOREGROUND => a.sweep(),
         WM_TIMER => match wp { T_SAMPLE => a.sample(), T_SWEEP => a.sweep(), T_TIP => a.hide(TIP), _ => {} },
-        WM_POWERBROADCAST => { if wp == PBT_APMPOWERSTATUSCHANGE as usize { a.power_changed(); } return 1; }
+        WM_POWERBROADCAST => { if wp == PBT_APMPOWERSTATUSCHANGE as usize { a.sample(); } return 1; }
         WM_QUERYENDSESSION => return 1,
         WM_ENDSESSION => if wp != 0 { a.quit(); },
         WM_DESTROY => { a.quit(); Shell_NotifyIconW(NIM_DELETE, &a.nid()); PostQuitMessage(0); }
@@ -603,4 +614,12 @@ fn main() {
         while GetMessageW(&mut m, ptr::null_mut(), 0, 0) > 0 { TranslateMessage(&m); DispatchMessageW(&m); }
         UnhookWinEvent(hook);
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn unplugging_enters_power_saver() { assert_eq!(auto_mode(true, false, STD, STD), Some(ECO)); assert_eq!(auto_mode(true, false, ECO, STD), None); }
+    #[test] fn plugging_in_goes_back() { assert_eq!(auto_mode(false, true, ECO, PERF), Some(PERF)); assert_eq!(auto_mode(false, true, STD, PERF), None); }
+    #[test] fn no_change_does_nothing() { for ac in [true, false] { for m in 0..3 { assert_eq!(auto_mode(ac, ac, m, STD), None); } } }
 }

@@ -6,10 +6,16 @@
 </p>
 
 <p align="center">
-  <img src="docs/power-saver.png" width="720" alt="GigaSaver in Power Saver mode: 9h40 left, estimated end at 21:56, 46 percent more battery life than Standard">
+  <a href="https://github.com/ojaneri/gigasaver/releases/latest"><b>Download</b></a> ·
+  <a href="https://ojaneri.github.io/gigasaver/"><b>Website</b></a> ·
+  <a href="#measured-not-promised"><b>Measurements</b></a>
 </p>
 
-<p align="center"><sub>The screenshots show the gain from the idle test described below. Your numbers will differ.</sub></p>
+<p align="center">
+  <img src="docs/power-saver.png" width="720" alt="GigaSaver in Power Saver mode: 11h02 left, estimated end at 23:23, 46 percent more battery life than Standard">
+</p>
+
+<p align="center"><sub>The gain in these screenshots comes from an idle test, where it is all due to the dimmer screen. See <a href="#measured-not-promised">the measurements</a>.</sub></p>
 
 ## From the tray
 
@@ -38,19 +44,48 @@ If you change the brightness or the power plan yourself, your choice wins.
 
 The gain compares the average draw in Standard with the average draw in the current mode, read from the battery driver. Each mode needs 10 minutes of use on battery; until then GigaSaver says "Calibrating" instead of guessing.
 
-One test laptop (Ryzen 5 7520U, 39.7 Wh, sitting idle):
+Results on one laptop (Ryzen 5 7520U, 39.7 Wh battery, Windows 11). Battery life is relative to Standard under the same load:
 
-| Run | Standard | Power Saver | Extra battery life |
-|---|---:|---:|---:|
-| 1 | 4.11 W | 2.52 W | +63% |
-| 2 | 4.14 W | 2.55 W | +62% |
-| 3 | 4.15 W | 2.79 W | +49% |
+| Situation | Standard | Power Saver | Battery life | Power Saver, screen not dimmed |
+|---|---:|---:|---:|---:|
+| Medium load, same work done | 6.65 W | 3.95 W | **+68%** | 5.45 W (+22%) |
+| Full CPU load | 12.18 W | 5.44 W | **+124%**, 30% slower | not measured |
+| Idle, screen on | 4.14 W | 2.53 W | **+64%** | 4.21 W (no gain) |
 
-These are short idle runs of about 90 seconds per mode after settling, and part of the gain comes from lowering the brightness from 100% to 60%. Expect a smaller gain under load. Doing very different work in each mode also skews the comparison.
+High Performance at full load drew 21.78 W: 19% faster than Standard, with 44% less battery life.
+
+What this says:
+
+- **Idle, the whole gain is the screen.** Power Saver lowers brightness from 100% to 60%. If you already keep it at 60% or below, expect no gain at idle.
+- **Under load, turning turbo off does real work.** With the screen left at 100%, the same medium work took 18% less power.
+- **It costs speed.** At full load Power Saver completed 30% less work per second. Medium work finished just as fast.
+
+<details>
+<summary>How it was measured</summary>
+
+Each figure averages two or three runs of 110 seconds, taken after a 65 second wait for the battery gauge to settle. The order was reversed in every other round. The display was kept on. Medium load repeats a fixed amount of work every 50 ms on 4 threads; full load runs 8 threads flat out.
+
+The load was exempt from background throttling, so it stands for the app you are using. EcoQoS savings on busy background apps were not measured. The draw comes from the battery gauge; the drop in stored charge, a coarser check, showed gains of 71%, 108% and 83% in the same three situations. The idle runs saw occasional input from normal use of the laptop.
+
+Raw data is in [`bench/results.csv`](bench/results.csv). Rounds 3 and 4 are a second session that added the missing cases. To repeat it on your laptop, unplug the charger, close GigaSaver and run:
+
+```powershell
+pwsh ./bench/run.ps1
+```
+
+It takes about 55 minutes and needs Rust.
+
+</details>
+
+Doing very different work in each mode skews the gain shown in the app, because it compares averages.
 
 ## Install
 
-There is no installer. Build it, put `GigaSaver.exe` in any folder you can write to and run it. Settings live in `GigaSaver.ini` beside it.
+Download the zip from the [latest release](https://github.com/ojaneri/gigasaver/releases/latest), extract it to any folder you can write to and run `GigaSaver.exe`. There is no installer. Settings live in `GigaSaver.ini` beside it.
+
+The executable is not code signed, so Windows SmartScreen may warn you the first time. The release page lists its SHA‑256 so you can check the download.
+
+### Build from source
 
 You need [Rust](https://rustup.rs) with the `x86_64-pc-windows-gnu` toolchain and PowerShell 7:
 
@@ -96,7 +131,7 @@ If you accept that risk, put the official files in a `ryzenadj` folder beside `G
 ## Known limits
 
 - Developed and tested on a single Windows 11 laptop.
-- The automatic switch on plugging and unplugging has not been tested with a real charger yet.
+- The automatic switch on plugging and unplugging is covered by unit tests, but has not been tested with a real charger yet.
 - Brightness control covers built‑in displays only.
 - Battery gauges can take a minute or two to reflect a mode change. The window says so while it settles.
 
